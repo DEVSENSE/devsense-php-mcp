@@ -151,3 +151,41 @@ test('default transport serves HTTP on the requested port', { timeout: 60000 }, 
     assert.equal(signal, null, stderr);
     assert.equal(code, 0, stderr);
 });
+
+async function searchWithRoot(t, rootArgs, cwd) {
+    const client = new Client({ name: 'root-test', version: '1.0.0' });
+    const transport = new StdioClientTransport({
+        command: process.execPath,
+        args: [cli, '--transport=stdio', ...rootArgs],
+        cwd,
+        stderr: 'pipe'
+    });
+    transport.stderr.resume();
+    t.after(() => client.close());
+    await client.connect(transport);
+    // indexing is asynchronous; poll until the workspace symbol shows up
+    for (let i = 0; i < 40; i++) {
+        const r = await client.callTool({ name: 'search-symbol', arguments: { q: 'RootProbeUniqueClass' } });
+        const text = JSON.stringify(r);
+        if (text.includes('RootProbeUniqueClass')) return true;
+        await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    return false;
+}
+
+for (const [name, rootArgs] of [
+    ['relative --root <path>', ['--root', 'data']],
+    ['relative --root=<path>', ['--root=data']],
+    ['default root is the working directory', []],
+]) {
+    test(`indexes the workspace with ${name}`, { timeout: 60000 }, async t => {
+        const cwd = name.startsWith('default') ? root : __dirname;
+        assert.ok(await searchWithRoot(t, rootArgs, cwd), 'RootProbeUniqueClass was not indexed');
+    });
+}
+
+test('fails clearly on a nonexistent root', () => {
+    const result = spawnSync(process.execPath, [cli, '--transport=stdio', '--root', 'no/such/dir'], { encoding: 'utf8', timeout: 20000 });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /does not exist/);
+});
