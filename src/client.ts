@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { pathToFileURL } from 'node:url';
 import * as rpc from 'vscode-jsonrpc/node';
 import { EventEmitter } from './event';
 import * as DevsenseNode from 'devsense-php-ls-node';
@@ -189,7 +190,7 @@ export class LanguageClient {
 
         this.initresponse = await this.connection.sendRequest(LSP.initialize, {
             processId: process.pid,
-            rootUri: `file://${root}`,
+            rootUri: pathToFileURL(root).href,
             capabilities: {
             },
             initializationOptions: {

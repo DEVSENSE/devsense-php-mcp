@@ -6,6 +6,8 @@ import { DefaultMcpServerPort, DefaultPhpVersion } from './consts';
 import { Logger } from './logger';
 import { HttpToStdio } from './HttpToStdio';
 import { createServer } from 'node:net';
+import { statSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 
 async function availablePort(): Promise<number> {
     const server = createServer();
@@ -39,7 +41,13 @@ async function main(argv: string[]) {
 
             //
             const log = new Logger(true)
-            const root = options.root ?? process.cwd()
+            const root = resolvePath(process.cwd(), options.root ?? '.')
+            let isDir = false
+            try { isDir = statSync(root).isDirectory() } catch { isDir = false }
+            if (!isDir) {
+                process.stderr.write(`devsense-php-mcp: --root '${options.root}' resolves to '${root}', which does not exist or is not a directory.\n`)
+                process.exit(1)
+            }
 
             const port = options.transport === 'stdio' && program.getOptionValueSource('mcpPort') === 'default'
                 ? await availablePort()
