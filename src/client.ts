@@ -241,9 +241,19 @@ export class LanguageClient {
             this.log.error(error as Error)
         }
         this.connection.end()
-        if (!running() || await wait(timeoutMs)) return
+        const started = Date.now()
+        const elapsed = () => `${Date.now() - started} ms`
+        if (!running() || await wait(timeoutMs)) {
+            this.log.info(`PHP language server exited on the 'exit' notification after ${elapsed()}.`)
+            return
+        }
+        this.log.info(`PHP language server ignored 'exit' for ${elapsed()}; sending SIGTERM.`)
         child!.kill('SIGTERM')
-        if (await wait(2000)) return
+        if (await wait(2000)) {
+            this.log.info(`PHP language server exited on SIGTERM after ${elapsed()}.`)
+            return
+        }
+        this.log.info(`PHP language server ignored SIGTERM; sending SIGKILL.`)
         child!.kill('SIGKILL')
         await wait(2000)
     }
