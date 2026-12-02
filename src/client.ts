@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { ChildProcess, spawn } from 'child_process';
 import { pathToFileURL } from 'node:url';
 import * as rpc from 'vscode-jsonrpc/node';
 import { EventEmitter } from './event';
@@ -149,6 +149,7 @@ export class LanguageClient {
                 stdio: ['pipe', 'pipe', 'pipe', 'pipe']
             })
 
+        this.lsprocess = lsprocess
         lsprocess.on('error', error => this.log.error(error))
         lsprocess.stdout.on('data', (data) => {
             //console.error('stdout: ' + data.toString());
@@ -216,8 +217,34 @@ export class LanguageClient {
         })
     }
 
-    async exit() {
-        await this.connection.sendNotification('exit')
+    private lsprocess?: ChildProcess
+
+    /**
+     * Asks the language server to exit and waits for the process to end.
+     * If it is still running after `timeoutMs`, it is terminated (SIGTERM, then SIGKILL),
+     * so the wrapper never leaves an orphaned language server behind.
+     */
+    async exit(timeoutMs: number = 5000) {
+        const child = this.lsprocess
+        const running = () => !!child && child.exitCode === null && child.signalCode === null
+        const exited = new Promise<void>(resolve => {
+            if (!running()) { resolve(); return }
+            child!.once('exit', () => resolve())
+        })
+        const wait = (ms: number) => Promise.race([
+            exited.then(() => true),
+            new Promise<boolean>(resolve => setTimeout(() => resolve(false), ms).unref()),
+        ])
+        try {
+            await this.connection.sendNotification('exit')
+        } catch (error) {
+            this.log.error(error as Error)
+        }
         this.connection.end()
+        if (!running() || await wait(timeoutMs)) return
+        child!.kill('SIGTERM')
+        if (await wait(2000)) return
+        child!.kill('SIGKILL')
+        await wait(2000)
     }
 }
