@@ -32,6 +32,8 @@ devsense-php-mcp --mcp-port 9101 --root .
 
 The language server listens on `127.0.0.1:9101` by default. Press Ctrl+C to stop it. Its HTTP endpoint accepts JSON-RPC POST requests; it is not an MCP Streamable HTTP endpoint.
 
+The server also stops on SIGTERM. To stop it when its parent goes away, add `--exit-on-stdin-close`: the server then exits (and stops the language server) when its standard input, a pipe, socket or terminal, is closed. The flag is ignored when standard input is `/dev/null`, a file or already closed, so such launches keep running.
+
 ## Options
 
 Run `devsense-php-mcp --help` for all options. Common options:
@@ -42,6 +44,7 @@ Run `devsense-php-mcp --help` for all options. Common options:
 | `-r, --root <path>` | PHP workspace root; defaults to the current directory. |
 | `-p, --mcp-port <N>` | Local language-server MCP port; defaults to `9101` for HTTP and an available port for stdio. |
 | `-x, --exclude <path...>` | Files or directories to exclude from indexing. |
+| `--exit-on-stdin-close` | HTTP transport: exit when standard input (pipe, socket or TTY) is closed. Off by default; stdio always exits on stdin close. |
 
 ## More details
 
